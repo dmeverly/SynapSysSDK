@@ -1,36 +1,36 @@
 package normalization.strategies;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import com.openai.client.OpenAIClient;
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.models.chat.completions.ChatCompletion;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
 
 import types.OllamaResponse;
 import types.ProviderResponse;
 import types.SynapSysMessage;
 
-public class OllamaCloudStrategy extends OllamaStrategy {
+public class OllamaCloudStrategy implements FMP_Strategy {
+    private static final String IGNORED_API_KEY = "ollama"; 
+    private static final String cloudUrl = "https://api.ollama.com/v1"; 
 
-    public OllamaCloudStrategy(SynapSysMessage synapsysMessage) {
-        super(synapsysMessage);
+    private final SynapSysMessage synapSysMessage;
+    private final OpenAIClient client;
+
+    public OllamaCloudStrategy(SynapSysMessage synapSysMessage) {
+        this.synapSysMessage = synapSysMessage;
+        this.client = OpenAIOkHttpClient.builder()
+                .baseUrl(cloudUrl)
+                .apiKey(IGNORED_API_KEY)
+                .build();
     }
 
     @Override
     public ProviderResponse post() {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://ollama.com/api/generate"))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(buildPayload(this.synapSysMessage.getMessage())))
+        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
+                .model(this.synapSysMessage.getModel())
+                .addUserMessage(this.synapSysMessage.getMessage())
                 .build();
-
-        try {
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            return new OllamaResponse(response);
-        } catch (IOException e) {
-            e.printStackTrace();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-        return new OllamaResponse(null);
+        ChatCompletion chatCompletion = this.client.chat().completions().create(params);
+        return new OllamaResponse(chatCompletion);
     }
 }
